@@ -49,6 +49,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             role: Role::Assistant,
             thinking: None,
             tool_calls: vec![],
+            images: vec![],
         });
     }
 
