@@ -76,6 +76,12 @@ pub struct Message {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[serde(default)]
     pub tool_calls: Vec<ToolCall>,
+    /// Raw base64-encoded image strings attached to the message, if any.
+    ///
+    /// Omitted from serialization when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
+    pub images: Vec<String>,
 }
 
 impl Message {
@@ -94,6 +100,7 @@ impl Message {
             role: Role::System,
             thinking: None,
             tool_calls: vec![],
+            images: vec![],
         }
     }
 
@@ -112,6 +119,7 @@ impl Message {
             role: Role::User,
             thinking: None,
             tool_calls: vec![],
+            images: vec![],
         }
     }
 
@@ -138,6 +146,7 @@ impl Message {
             role: Role::Tool,
             thinking: None,
             tool_calls: vec![],
+            images: vec![],
         })
     }
 }
@@ -640,5 +649,52 @@ mod tests {
                 .thinking
                 .is_none()
         );
+    }
+
+    #[test]
+    fn message_skips_empty_images() -> Result<(), Box<dyn std::error::Error>> {
+        assert!(Message::system("s").images.is_empty());
+        assert!(Message::user("u").images.is_empty());
+        let tool_msg = Message::tool_response(&json!({"k": "v"}))?;
+        assert!(tool_msg.images.is_empty());
+
+        let json = serde_json::to_value(&tool_msg)?;
+        let obj = json.as_object().ok_or("expected JSON object")?;
+        assert!(!obj.contains_key("images"));
+        Ok(())
+    }
+
+    #[test]
+    fn message_serializes_nonempty_images() -> Result<(), Box<dyn std::error::Error>> {
+        let mut msg = Message::tool_response(&json!({}))?;
+        msg.images = vec!["img1base64".to_string(), "img2base64".to_string()];
+
+        let json = serde_json::to_value(&msg)?;
+        assert_eq!(
+            json,
+            json!({
+                "role": "tool",
+                "content": "{}",
+                "images": ["img1base64", "img2base64"]
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn message_deserializes_without_and_with_images() -> Result<(), Box<dyn std::error::Error>> {
+        let without_images: Message = serde_json::from_value(json!({
+            "role": "user",
+            "content": "hello"
+        }))?;
+        assert!(without_images.images.is_empty());
+
+        let with_images: Message = serde_json::from_value(json!({
+            "role": "tool",
+            "content": "{}",
+            "images": ["abc123"]
+        }))?;
+        assert_eq!(with_images.images, vec!["abc123".to_string()]);
+        Ok(())
     }
 }

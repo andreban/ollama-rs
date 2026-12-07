@@ -53,6 +53,10 @@ pub struct ShowModelResponse {
     pub details: Option<ModelDetails>,
     /// Additional model information.
     pub model_info: Option<serde_json::Map<String, serde_json::Value>>,
+    /// Capabilities reported by Ollama for this model (such as `"completion"`,
+    /// `"tools"`, and `"vision"`).
+    #[serde(default)]
+    pub capabilities: Option<Vec<String>>,
 }
 
 #[cfg(test)]
@@ -100,5 +104,30 @@ mod tests {
         let details = response.details.unwrap();
         assert_eq!(details.format, "gguf");
         assert_eq!(details.family, "llama");
+        assert!(response.capabilities.is_none());
+    }
+
+    #[test]
+    fn response_deserializes_capabilities() -> Result<(), serde_json::Error> {
+        let json = json!({
+            "capabilities": ["completion", "tools", "vision"]
+        });
+        let response: ShowModelResponse = serde_json::from_value(json)?;
+        assert_eq!(
+            response.capabilities,
+            Some(vec![
+                "completion".to_string(),
+                "tools".to_string(),
+                "vision".to_string(),
+            ])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn response_deserializes_omitted_capabilities_as_none() -> Result<(), serde_json::Error> {
+        let response: ShowModelResponse = serde_json::from_value(json!({}))?;
+        assert!(response.capabilities.is_none());
+        Ok(())
     }
 }
